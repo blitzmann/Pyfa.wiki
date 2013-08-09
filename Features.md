@@ -1,0 +1,2 @@
+- Quick Copy
+-- In prefs, set ctrl+c to use one of the four copy options for the fit. Have an option in the Edit menu to pull up the current dialog box
