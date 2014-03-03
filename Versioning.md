@@ -32,3 +32,5 @@ These are cases that need to be checked for proper notifications
     * This is why it in important to increment version by 1 immediately after release and tag it as `git`. Singularity still has this git tag and dev version, and so it will compare the release and the internal version - if the internal version is the same or higher, then that means there is a stable release that should supersede current Singularity release. 
 * Dev release (`v1.1.20 - git`) to stable release (`v1.1.20 - Stable`)
     * Do we want to compare pure dev versions with stable releases?
+
+**Also:** Will there ever be a pre-release that is not necessarily based on Singularity? Perhaps a pre-release for a new feature or bug fix?
