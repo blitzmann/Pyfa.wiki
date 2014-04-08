@@ -1,3 +1,10 @@
 Below is documentation on the thought process and decisions I made regarding the new tagging feature of Pyfa, along with some things to possible look into in the future.
 
+Going into this feature, the backend was always going to be the easy part. It's a simple many-to-many relationship. It was how to present that information that would cause issues, and manifested in two different parts:
+
+1. How to present the different tags? There were two different ways that I thought might work nicely: adding a Tags tab to the browser (with Market and Ships), or adding a toggle icon to the existing Ships browser. I played around with the toggle icon, hoping to add it to the ship browser navigation. Delving into this, though, was clunky and cluttered. Ideally, the tag icon would be right-aligned, however that would have required a rewrite to a decent chunk of code that runs the navigation toolbar. There were also many use-cases that had to be taken care of when it came to navigation history, and it just looked cluttered. Tag browser, which is simply a stripped down ship browser, was ultimately a lot more flexible and easier to do
+
+2. How to show the different tags attributed to the ship? This is a bit harder, as there is no place where general information is available for this fit itself. One idea is to have a new Additions page, which simply lists a comma-separated list of current tags, removed by double click. That's probably the easiest way. To add tags, a context item Add tag may be included for the fit in the browser which pops up a dropdown list.
+
+Overall, that seems a bit too... convoluted. Tags here, tags there. A much better solution would be to have a new stage, or "Page", for the ship browser showing general fit information, including traits of current chip, possible user-defined description, and list of tags, among other little trinkets. This, I think, is much more work, but more more visually apealing
 Decided that ship name was more prudent information to display than timestamp for tagged fit list
