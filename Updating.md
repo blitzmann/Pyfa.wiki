@@ -1,4 +1,4 @@
-**Note: this document is meant for developers. If you have no interest in pyfa development, then this doesn't offer you much**
+**Note: this document is meant for developers who have an interest in pyfa development.**
 
 Each time EVE is updated, pyfa may need to be updated too. Here is the general release process:
 
@@ -28,7 +28,7 @@ Example in Linux dumping TQ data with a custom `.wine` directory (thus auto-find
 Example in Windows dumping SISI data
 >python prep_data.py -e D:\EVESISI -d ~\sisi-dump -s
 
-Once completed, it will generate a `eve.db` and `diff.txt` in the directory you supplied for `-d`. `eve.db` is the new database file with new modules, ships, attributes, etc. `diff.txt` is the difference of the old and new database file. If this file is empty, then pyfa does not need to be updated. Otherwise, use diff file as a guidline for updating pyfa.
+Once completed, it will generate a lot of JSON file as well as `eve.db` and `diff.txt` in the directory you supplied for `-d`. `eve.db` is the new database file with new modules, ships, attributes, etc. `diff.txt` is the difference of the old and new database file. If this file is empty, then pyfa does not need to be updated - simply bump version if neccessary and create distributives. Otherwise, use diff file as a guidline for updating pyfa.
 
 **Note:** `prep_data.py` uses other scripts found in the `scripts` directory to do it's work, so if you're interested in only one step of the three, it's best to use the individual script.
 
