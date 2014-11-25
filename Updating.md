@@ -20,7 +20,7 @@ Afterwards, it's as simple as running this command:
 
 `python prep_data.py -e path/to/eve -d path/to/dump`
 
-where `path/to/eve` is your EVE Online installation directory, and `path/to/dump` is the directory you wish to dump the JSON files to. Optional arguments include `-s` if you are dumping and comparing singularity data, and `-c path/to/cache` if it fails to automatically find your EVE cache directory
+Where `path/to/eve` is your EVE Online installation directory, and `path/to/dump` is the directory you wish to dump the JSON files to. Optional arguments include `-s` if you are dumping and comparing new SISI data (as opposed to TQ), and `-c path/to/cache` if it fails to automatically find your EVE cache directory
 
 Example in Linux dumping TQ data:
 > $ python prep_data.py -e "~/.wine_eve/drive_c/Program Files/CCP/EVE/"  -c "~/.wine_eve/drive_c/users/"$USER"/Local Settings/Application Data/CCP/EVE/c_program_files_ccp_eve_tranquility/" -d ~/Desktop/phobos_dump_tq
