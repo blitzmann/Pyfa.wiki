@@ -165,33 +165,32 @@ After you've finished writing new effects, remove effects which are no longer us
 
 It also goes through effects' .py files and prints by which items this effect is used, which eases maintenance and testing.
 
-#### Market overrides
-Pyfa does not show some test items. Open service/market.py and add it to ITEMS_FORCEPUBLISHED dictionary as key with False value. Pyfa won't see them this way. There're multiple other settings to control what's shown and where, but they are pretty much self-explanatory.
+### Finishing touches (step 6)
+
+#### Market tweaks
+If there are items that were added to the client but are not available in game (such as test or dev items), you should add them to the `ITEMS_FORCEPUBLISHED` dictionary in `pyfa/service/market.py` with a `False` value.
+
+pyfa should not allow skinned ships to be fitted. pyfa does this by converting any import that is a skinned ship to it's base hull on import. If skined ships have been added, please ensure that these are added to the dictionary located in `pyfa/service/conversions/skinnedShips.py`.
 
 #### Versioning
-Open config.py and update version, tag, expansionName nad expansionVersion variables according to [versioning guidelines](Versioning).
+Open `pyfa/config.py` and update version, tag, expansionName and expansionVersion variables according to [versioning guidelines](Versioning).
 
-### Distributives
-#### Clean copies of resources
-To make distributives for all 3 platforms, you will need clean version of pyfa and its skeletons. It might be good idea to store them in separate folder:
+#### Distributives
 
-> $ git clone https://github.com/DarkFenX/Pyfa.git
+To make distributives for all three platforms, you will need clean version of pyfa and its skeletons. It is a good idea to store them in separate read-only folders:
 
-> $ git clone https://github.com/DarkFenX/Pyfa-skel.git
+> $ git clone https://github.com/DarkFenX/Pyfa.git pyfa-ro
 
-Each time before you're going to make distributive, make sure these copies are updated, are on correct branch, and run `git clean -fdx` in both.
+> $ git clone https://github.com/DarkFenX/Pyfa-skel.git pyfa-skel
 
-#### Generating distributives
+Each time before you're going to make distributive, make sure these copies are updated, are on correct branch, and run `git clean -fdx` in both to ensure the repository is free of any extra data.
 
-Switch current working directory to eos/utils/scripts/ of your main working copy (not the read-only clean variants), and run following commands: (not that windows will strip permissions from Mac build and break the package, it's best to do this in Linux or Mac)
+Generating the distributives is simple:
 
-> $ python nighty.py --base=~/src/eve/github/pyfa_ro/ --skeleton=~/src/eve/github/pyfa_skeletons/win/ --destination=~/Desktop/
+`python scripts/dist.py -zw -b /path/to/pyfa-ro -s /path/to/skel -d /path/to/destination`
 
-> $ python nighty.py --base=~/src/eve/github/pyfa_ro/ --skeleton=~/src/eve/github/pyfa_skeletons/mac/ --destination=~/Desktop/
+`/path/to/pyfa-ro` is the path to your read-only, cleaned pyfa repository (it is essential that this is not your working copy!), `/path/to/skel` is where your skeleton root is located, and `/path/to/destination` is where the generated packages are sent. The `-z` option zips the packages for flexability - remove flag if you would like `.tar.bz2` instead. The `-w` option also builds the Windows installer file - to use this feature you must have the correct path to Inno Setup in `scripts/dist.py`. You must also have WINE if not generating it on a Windows platform.
 
-> $ python nighty.py --base=~/src/eve/github/pyfa_ro/ --skeleton=~/src/eve/github/pyfa_skeletons/src/ --destination=~/Desktop/
+You may also use `-p` which is a comma-separated list of platforms to build for if you don't wish to build for all platforms (defaults to all: `win,src,mac`)
 
-Repack them into zip files for maximum flexibility. Make sure to put pyfa's folder into archive, not its contents, as some decompressors may produce undesirable results (e.g. put all these files on the desktop if it was target directory). Naming conventions are `pyfa-<version>-<lowercased expansionName>-<expansionVersion>-<platform>.zip`. You can check already released versions for examples.
-
-#### Generating distributives
-Use Inno Setup with [this script](https://gist.github.com/blitzmann/4bf7fcf96880d14d75b6) to generate an installer for eve. You will need windows machine for this - put script in your current folder, put 'pyfa' folder there too, bump version in script itself and run it. Rename generated file according to conventions which were described earlier.
+Congrats, pyfa has been updated!
