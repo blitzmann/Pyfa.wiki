@@ -5,11 +5,11 @@ Each time EVE is updated, pyfa may need to be updated too. Here is the general r
 1. Dump EVE data to JSON using Phobos
 2. Convert JSON to SQLite database
 3. Compare new SQLite database to old release database and generate a diff file
-4. Use diff file to determine if any new effect files need to be written and write them
+4. Update pyfa with new effects and database
 5. Generate headers for effect files
 6. Generate release distributables
  
-This document covers everything except how to write an effect file. To do that, you must have experience with the python language and how pyfa handles effects (look at existing effects to get an idea)
+This document covers everything, but only briefly touches on how to write an effect file. To do that, you must have experience with the python language and how pyfa handles effects (look at existing effects to get an idea)
 
 ### Prepping data (steps 1-3)
 There is a script, `scripts/prep_data.py`, that automates steps 1-3. For this to work, you must edit the file with the correct path to [Phobos](https://github.com/DarkFenX/Phobos) so that the script can import and use the Phobos modules. 
@@ -33,7 +33,7 @@ Once completed, it will generate a `eve.db` and `diff.txt` in the directory you 
 
 **Note:** `prep_data.py` uses other scripts found in the `scripts` directory to do it's work, so if you're interested in only one step of the three, it's best to use the individual script.
 
-### Actual pyfa update
+### Update pyfa (step 4)
 
 #### Database
 
