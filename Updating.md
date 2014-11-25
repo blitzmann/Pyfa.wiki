@@ -22,11 +22,10 @@ Afterwards, it's as simple as running this command:
 
 Where `path/to/eve` is your EVE Online installation directory, and `path/to/dump` is the directory you wish to dump the JSON files to. Optional arguments include `-s` if you are dumping and comparing new SISI data (as opposed to TQ), and `-c path/to/cache` if it fails to automatically find your EVE cache directory
 
-Example in Linux dumping TQ data:
+Example in Linux dumping TQ data with a custom `.wine` directory (thus auto-finding cache does't work):
 > $ python prep_data.py -e "~/.wine_eve/drive_c/Program Files/CCP/EVE/"  -c "~/.wine_eve/drive_c/users/"$USER"/Local Settings/Application Data/CCP/EVE/c_program_files_ccp_eve_tranquility/" -d ~/Desktop/phobos_dump_tq
 
 Example in Windows dumping SISI data
-
 >python prep_data.py -e D:\EVESISI -d ~\sisi-dump -s
 
 Once completed, it will generate a `eve.db` and `diff.txt` in the directory you supplied for `-d`. `eve.db` is the new database file with new modules, ships, attributes, etc. `diff.txt` is the difference of the old and new database file. If this file is empty, then pyfa does not need to be updated. Otherwise, use diff file as a guidline for updating pyfa.
