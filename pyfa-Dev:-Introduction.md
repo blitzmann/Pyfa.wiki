@@ -1,0 +1,1 @@
+pyfa is set up in a MCV arch. gui is the view, services is the controller, and everything in eos is the model. The idea here is that eos can be imported by itself and manipulated in a python interpreter separate from the GUI. The services basiaclly translate GUI commands to eos and also contains a lot of helper functions.
