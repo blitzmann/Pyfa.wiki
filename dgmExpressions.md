@@ -1,192 +1,107 @@
-https://github.com/DarkFenX/Eos/blob/8d8af6/const/eve.py
+In this document, I will try my best to explain how effects are handled at the database level for EVE Online. I will be using EOS constants to reference things that are not published by CCP, namely `operandID`s and their meaning, as well as the operators. These references can be found as constants in the EOS project: [EVE](https://github.com/DarkFenX/Eos/blob/8d8af6/const/eve.py#L214) and [EOS](https://github.com/DarkFenX/Eos/blob/8d8af6/const/eos.py) constants. 
 
-https://github.com/DarkFenX/Eos/blob/8d8af6/const/eos.py
+Additionally, I may refer to attributes in the form of `attrID:attrName` for simplicity.
 
-You can follow the logic that EOS uses to build the effects here. Note that EOS seems to use the operandIDs to specifically guide the program logic to get needed info, and thus it's a bit harder to follow. The example given below simply keeps going until it reaches null for both arg1 and arg2, and for the most part disregards the operandID. You can either do this and THEN compare the value of the operandID to define what exactly you have, or you can go the route of EOS and make a switching path based on the operand you are working with at the time.
+## History
+The `dgmExpressions` table was for a long time missing from the SDE. Fitting tools had to resort to other methods of determining what the effects did. For example, pyfa has [a file](https://github.com/DarkFenX/Pyfa/blob/master/eos/effects/modifyshieldrechargerate.py) for every usable effect which contains a bit of python code that applies the modification to the needed items. EVEHQ has a bunch of CSV files that map effects and their modifiers. 
 
-https://github.com/DarkFenX/Eos/blob/8d8af6/data/cache_generator/modifier_builder/expression_tree/etree2actions.py#L107
+Thanks CCP FoxFour, the `dgmExpression` table finally made its debut in the SDE in [December 2014](https://developers.eveonline.com/blog/article/december-2014-third-party-developer-update).
 
+## Introduction
 
+Before we explain how expressions work, we need to first understand items and effects. Items are the building blocks of EVE - everything in the game is an item. The modules that you put on your ship, the charges you load into your guns, and your ship itself. Items can also be non-physical entities such as system-wide wormhole effects or the tactical destroyer mode. Everything in EVE that has some sort of attribute is an item, and these are defined in the `invTypes` table.
 
+But having a bunch of items with attributes is useless without a way for them to affect one another. Thats where effects come in at. Effects are the building blocks of items and are what actually make an item do something. Suppose you fit a Webifier to your ship. When it's active, it applies its `decreaseTargetSpeed` effect to the currently locked target. When it's overloaded, it applies its `overloadSelfRangeBonus` effect to itself. Effects have a many-to-many relationship with items, where each effect may have be attached to many different items, and each item may have many different effects. Effects are defined in the `dgmEffects` table, whereas the item:effects relationship is defined with the `dgmTypeEffects` table.
 
-Effects are the building blocks of types and are what actualy make a type do something.
-    In turn, each effect is made out of pre- and a post-expression
+But how do we know what an effect actually does? If you look at an effect entry in the database, it doesn't tell you much about the modifying information [^modifierInfo]. To define what an effect does, CCP uses expressions. Each effect contains two references to expressions: `preExpression` and `postExpression`. The `preExpression` is used when an effect is applied (ie: a module is activated), whereas the `postExpression` is its mirror and used when the effect is removed. Expressions are stored in the `dgmExpressions` table and have a tree data structure, in which each expression can be made out of other expressions. Traversing this tree and extracting the information needed to produce an actionable effect is the goal of this document.
 
+[^modifierInfo]: This is not completely the case. With the release of Tactical Destroyers, CCP has begun to implement a new system in which modifier information is stored in the `modifierInfo` column of the effect row. This makes it much easier to figure out what an effect does. However, at the time of this writing, this is only used for a very limited selection of effects, and the vast majority of effects still use the legacy Expression method.
 
-Each effect is made out of several expressions. Which in turn, can be made out of expressions themselves.
+## The Result: Modifier Information
+The expression tree is simply a means to an end, to extract the data necessary to make a modifier. It helps to know what data you are looking for before actually looking for it, and this section should help with that before we dive into extracting the data from the expression tree. 
 
-PreExpression of the effect. A preExpression is the expression that gets run when the module is activated"""
+Modifiers gives us the information necessary to apply an effect correctly. To apply an effect correctly, we need to know a few things (for simplicity, there are a couple other points I'm omitting): 
 
+1. The source attribute
+2. The target
+3. The target attribute
+4. The operation / modifier
 
-        PostExpression of the effect. A postExpression gets run when the module gets disabled.
-        We do not use them for our undo implementation, however, some modules that do their stuff at end of run need these (like armor reps)
-           
+For example, we have a Stasis Web II and are applying it to our target. The web module itself has an attribute that determines the penalty it deals, and this attribute is `20:speedFactor` with a value of `-60.0`. This is our source attribute (the source attribute is always attached to the item that is calling the effect in question, in this case the Web II).  The target attribute is `37:maxVelocity` with the target being `CurrentTarget` (which is CCP's definition of the currently locked and selected target). The modifier is `PostPercent`, which basically tells us apply our source attribute as a percentage to the target attribute.
 
-# Effect category actually describes type of effect, which determines
-        # when it is applied - always, when item is active, overloaded, etc.
+We have an enemy Retribution currently locked and selected and it has with a max velocity of 348m/s. We convert our source attribute value, `-60.0`, to a percentage modifier (defined with `PostPercent = val / 100 + 1`)[^arithmetic] and we get `0.4`. This is then multiplied with the target attribute to get the final value of `348 * 0.4 = 139.2m/s`. And that's how effects work.
 
+[^arithmetic]: Arithmetic for the various operations can be found [here]( https://github.com/DarkFenX/Eos/blob/8d8af6/fit/attribute_calculator/map.py)
 
-Each effect, besides few metadata fields, contains two references to expressions
-    (roots of expression tree), which actually describe how effect should affect other items.
+We will be revisiting the Stasis Webifier II in our Examples section.
 
-        # Operand of expression, field which each expression must have.
-        # Describes actual effect of expression
-        self.operandId = int(operandId) if operandId is not None else None
+## `dgmExpressions` Entries Explained
+Here is a typical entry in dgmExpressions.
 
-
- # Arg attributes contain references to child expressions
-
-
-
-dgmExpressions explaination
-
-What is dgmExpressions? Say you have a Statis Webifier II on your ship and activate it on your target. What you are doing is activating an effect, decreaseTargetSpeed. Well this effect is expressed in dgmExpressions - it is basically a table that contains the information needed to compile an action - to take an attribute of one item and apply it to an attribute of another item.
-
-
-For the longest time, dgmExpressions was not part of the SDE. To get access to it would require scraping the cache. It is for this reason that popular fitting tools such as pyfa and EVEHQ use a fairly manual process of representing the effects 
-
-dgmExpressions is a very tricky table. The data is represented in a tree heirarchy, with the operandID usually defining what we're currently looking at or which path to take when condinuing down the nodes of the tree.
-
-Every effect has a preExpression valu and postExpression value. These are mirror images of one another, and are used by CCP to apply the effect (pre) and remove the effect (post). 
-
-It's best to learn with an example, so lets start with one. Let's consider a very simple module: the Shield Recharger II. We will focus on this one as it has only one effect and controls only one attribute on your current ship.
-
-To start, lets first sneek a peek at the eventual outcome. The effect's expression eventually leads to this information:
-
-effect modifyshieldrechargerate.py (id: 50) - build status is ok_full
-  Modifier 1:
-    state: online
-    scope: local
-    srcattr: shieldRechargeRateMultiplier 134
-    operator: post_mul 6
-    tgtattr: shieldRechargeRate (not penalized) 479
-    location: ship
-    filter type: None
-
-We can see here that the source attribute shieldRechargeRateMultiplier on the Shield Recharger is applied to the shieldRechargeRate attribute of our ship, using the post_mul operation.
-
-No, lets take a peek at the pre and post expression information for this effect. The pre ID is 439, and post is 440. We're only going to focus on the pre expression for this demonstration, as the process is basically the same.
-
-Note: we will be referencing EOS's constant data for operand definitions.
-
-Taking a look at the expressing in the dgmExpressions table, we have this information:
-
-  {
-    "expressionGroupID": null, 
+    "expressionGroupID": null,
     "expressionAttributeID": null, 
-    "description": "", 
+    "description": null, 
     "expressionValue": null, 
-    "arg1": 438, 
-    "arg2": 437, 
-    "expressionName": "((CurrentShip->shieldRechargeRate).(PostMul)).AddItemModifier (shieldRechargeRateMultiplier)",
+    "arg1": 3487, 
+    "arg2": 105, 
+    "expressionName": "((CurrentTarget->maxVelocity).(PostPercent)).AddItemModifier (speedFactor)", 
     "operandID": 6, 
-    "expressionID": 439, 
-    "expressionTypeID": null
-  }, 
+    "expressionID": 3489, 
+    "expressionTypeID": null>
+    
+The important things to note here are `arg1`, `arg2`, and `operandID`. The `operandID` is the value that defines exactly what `arg1` and `arg2` is supposed to be or do. Usually, they are references to other expressions (like in this example), but they could also be used in comparison constructs (eg: `operandID = 38` means that it uses the argument values in the following comparison: `arg1 > arg2`). The `operandID` is also useful in determining if you have workable data. For example, `operandID = 22` defines this expression as pointing to an attribute, and to find the attribute ID in the `expressionAttributeID` field. As another example, `operandID = 24` tells us that current expression defines the target which is found in the `expressionValue` field.
 
-We will call this the root expression. There are three important data points here: arg1, arg2, and operandID. operandID defines this expression as:
+Unfortunately, CCP does not publish the information on what operand does what. This is when you would reference player-made documentation, such as the EOS EVE constants that I referred at the beginning of the document.
 
-    # Applies modification directly to some item,
-    # format: ((location->targetAttribute).(operator)).AIM(sourceAttribute)
-    add_itm_mod = 6
+So now that you know what the three main fields do, what about the other ones? All the `expression*ID` fields have information that can be used in the final modifier, whether it be an attribute, target, or even a filter (for example, some effects are defined as being applied to only items under a certain group). 
 
-So this expression applies modification directly to an item (which makes sense, we are directly modifying the shield recharge rate). 
+`expressionName` is basically an overview of what you could expect to find when you traverse the expression tree. It's a compilation of all the other expressions that are attached to the current one.
 
-arg1 and arg2 point to expressions of their own. Every expression will have different meanings for these. For root expressions, arg1 will eventually get us the operand and the target information, and arg2 defines the src attribute. Lets find the src attribute now as that's easiest. Pulling up the information on arg 2 reveals:
+## Traversing the Expression Tree
 
-  {
-    "expressionGroupID": null, 
-    "expressionAttributeID": 134, 
-    "description": "", 
-    "expressionValue": null, 
-    "arg1": null, 
-    "arg2": null, 
-    "expressionName": "shieldRechargeRateMultiplier", 
-    "operandID": 22, 
-    "expressionID": 437, 
-    "expressionTypeID": null
-  }, 
+### Example: Stasis Webifier II
 
-We will call this the src expression. You can see here the operand is 22 and it does not have an arg1 or arg2, which is a good sign that this is as far as this branch goes, and we will be extracting useful information from this. The operand is simply telling us that this is defining an attribute, the name of which is expressionName and the id expressionID. S this is good, we have our source attribute ID from the eventual outcome.
+Let's start back at our `decreaseTargetSpeed` effect, which has a `preExpression` of `3489` and a `postExpression` of `3491`. As they are both practically the same, we'll focus on the `preExpression` for now. We will call this our root tree. Under the root tree of any expression, the arguments will always reference other expressions. Additionally, `arg2` is always going be an expression that defines the source attribute, while `arg1` will eventually define everything else.
 
-Now onto root's arg1. As stated before, this defines the target attribute and the operator. Lets take a look at it's data:
+We start by loading both arguments and look at the data we obtain:
 
-  {
-    "expressionGroupID": null, 
-    "expressionAttributeID": null, 
-    "description": "", 
-    "expressionValue": null, 
-    "arg1": 10, 
-    "arg2": 2734, 
-    "expressionName": "(CurrentShip->shieldRechargeRate).(PostMul)", 
-    "operandID": 31, 
-    "expressionID": 438, 
-    "expressionTypeID": null
-  }, 
+![root tree](http://i.imgur.com/gpbmQZj.png)
 
-Lets call this the Target/Operator expression. arg1 of this expression will tell us more about the operator, while arg2 will tell us about the target. Lets expand on arg1:
+We can see that `root.arg2.operandID = 22`, which designates that this expression is defining an attribute. You can see the attribute ID is `20` and the name is `speedFactor`. Again, `arg2` of the root tree **always** defines the source attribute, so already we have 1 piece of critical information.
 
-  {
-    "expressionGroupID": null, 
-    "expressionAttributeID": null, 
-    "description": "Post-multiplying association", 
-    "expressionValue": "PostMul", 
-    "arg1": null, 
-    "arg2": null, 
-    "expressionName": "PostMul", 
-    "operandID": 21, 
-    "expressionID": 10, 
-    "expressionTypeID": null
-  }, 
+`arg1` is left to define everything else. `root.arg1.operandID = 31` designates this expression as one that joins the operator and target definitions. Being a joiner expression, we can safely load more expressions into `arg1` and `arg2`, using their values as the `expressionID`. Loading that data up shows:
 
-Lets call this the operator expression. Operand 21 defines this expresion as the operator of the effect, and expression name is the actual operation. Se we have another data point for our result: the operator
+![fs](http://i.imgur.com/zIh0IAN.png)
 
-Now for arg2 of the Target/Operator expression:
+In the above image, I collapsed `root.arg2` and have expanded both arguments in `root.arg1`. Be very careful - it's easy to get lost in the tree. Looking at `root.arg1.arg1.operandID = 21`, which defines the operator of the effect in the `expressionValue` field; `PostPercent` in this case. So now we have both the source attribute and the operator of the effect.
 
-  {
-    "expressionGroupID": null, 
-    "expressionAttributeID": null, 
-    "description": null, 
-    "expressionValue": null, 
-    "arg1": 4, 
-    "arg2": 2705, 
-    "expressionName": "CurrentShip->shieldRechargeRate", 
-    "operandID": 12, 
-    "expressionID": 2734, 
-    "expressionTypeID": null
-  }, 
-
-We'll call this the Target expression. the operand ID is: Joins target items and attribute into target definition. This will define both the target attribute and target itself
-
-  {
-    "expressionGroupID": null, 
-    "expressionAttributeID": null, 
-    "description": "Index of affecting ship in environment", 
-    "expressionValue": "Ship", 
-    "arg1": null, 
-    "arg2": null, 
-    "expressionName": "CurrentShip", 
-    "operandID": 24, 
-    "expressionID": 4, 
-    "expressionTypeID": null
-  }, 
-
-You can see here that the target is "Ship" which is defined as the current ship (the one projecting the effect).
-
-  {
-    "expressionGroupID": null, 
-    "expressionAttributeID": 479, 
-    "description": null, 
-    "expressionValue": null, 
-    "arg1": null, 
-    "arg2": null, 
-    "expressionName": "shieldRechargeRate", 
-    "operandID": 22, 
-    "expressionID": 2705, 
-    "expressionTypeID": null
-  }, 
-
-And here is the target attribute, or the attribute on your ship that will be affected. 
+`root.arg1.arg2.operandID = 12`, which defines the expression as joining the target and the target item - our last two data points needed for this effect. Again, load the next two expressions using the values in the arguments as the `expressionID`
 
 
-This was a simple example. There are more complicated effects out there, ones that are filtered based on skills, one that are applied to certain groups of items, and special nolvoty effects. The operandID is the key to determining what exactly an expression is trying to portray, and EEOS provides a short description of each one.
+![faf](http://i.imgur.com/D6348kV.png)
+
+Again, I've collapsed the arguments that have already been used, and expanded the two new ones. Immediately you can see that the tree ends here, as there are no more arguments.
+
+`root.arg1.arg2.arg1.operandID = 24` which defines the expression as carrying the target information in `expressionValue`, in this case `Target`. This is CCP's definition of the currently locked and selected target. The only thing that is left is the target attribute that we are modifying...
+
+`root.arg1.arg2.arg2.operandID = 22` defines the expression as an attribute, the ID of which is in `expressionAttributeID`, in this case `37:maxVelocity`. You may be wondering how we know this is the target attribute and not another attribute that might be used in the expression. The answer to this would be the parent expression, whose operand defines it as joining the target and target attribute. 
+
+And that's it! We have traversed the `preExpression` tree and compiled a list of the needed information:
+
+1. The source attribute: `20:speedFactor`
+2. The target: `Target`
+3. The target attribute: `37:maxVelocity`
+4. The operation / modifier: `PostPercent`
+
+## Using Modifier Data
+
+One you extract the modifier information from the expression tree, you can use it in your dogma calculations. The difference in `preExpression` and `postExpression` does not seem to affect any calculations once you have the modifier information, and is probably only used by CCP. From what I've seen, the only difference is the `root.operandID` of the `postExpression` is defines as the reverse of the `root.operandID` of the `preExpression`.
+
+EOS, for example, only used the compiled modifier information in its calculations. Once it's made its modifier database, it never touches the expression trees again. Ultimately it's up to the developer of the application to decide what they wish to do with the informaton.
+
+This was a simple example. There are more complicated effects than this; ones that are filtered based on skills, one that are applied to certain groups of items, effects that have different scope (eg: ganglinks). It's important to remember that the `operandID `is the key to determining what exactly an expression is trying to portray.
+
+## Resources
+1. [EOS - EVE constants](https://github.com/DarkFenX/Eos/blob/8d8af6/const/eve.py#L214) Has a lot of information on `operandID`s as well as effect categories
+2. [EOS - EOS constants](https://github.com/DarkFenX/Eos/blob/8d8af6/const/eos.py) EOS-specific constants, however they provide a little more context for things like domains (the target of the effect).
+1. [EOS - Cache Generator logic](https://github.com/DarkFenX/Eos/blob/8d8af6/data/cache_generator/modifier_builder/expression_tree/etree2actions.py#L107) This is a great resource for figuring out how this information may be applied programatically. It's complex, but fairly easy to follow.
