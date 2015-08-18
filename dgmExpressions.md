@@ -2,11 +2,6 @@ In this document, I will try my best to explain how effects are handled at the d
 
 Additionally, I may refer to attributes in the form of `attrID:attrName` for simplicity.
 
-## History
-The `dgmExpressions` table was for a long time missing from the SDE. Fitting tools had to resort to other methods of determining what the effects did. For example, pyfa has [a file](https://github.com/DarkFenX/Pyfa/blob/master/eos/effects/modifyshieldrechargerate.py) for every usable effect which contains a bit of python code that applies the modification to the needed items. EVEHQ has a bunch of CSV files that map effects and their modifiers. 
-
-Thanks CCP FoxFour, the `dgmExpression` table finally made its debut in the SDE in [December 2014](https://developers.eveonline.com/blog/article/december-2014-third-party-developer-update).
-
 ## Introduction
 
 Before we explain how expressions work, we need to first understand items and effects. Items are the building blocks of EVE - everything in the game is an item. The modules that you put on your ship, the charges you load into your guns, and your ship itself. Items can also be non-physical entities such as system-wide wormhole effects or the tactical destroyer mode. Everything in EVE that has some sort of attribute is an item, and these are defined in the `invTypes` table.
