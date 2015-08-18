@@ -13,9 +13,7 @@ Before we explain how expressions work, we need to first understand items and ef
 
 But having a bunch of items with attributes is useless without a way for them to affect one another. Thats where effects come in at. Effects are the building blocks of items and are what actually make an item do something. Suppose you fit a Webifier to your ship. When it's active, it applies its `decreaseTargetSpeed` effect to the currently locked target. When it's overloaded, it applies its `overloadSelfRangeBonus` effect to itself. Effects have a many-to-many relationship with items, where each effect may have be attached to many different items, and each item may have many different effects. Effects are defined in the `dgmEffects` table, whereas the item:effects relationship is defined with the `dgmTypeEffects` table.
 
-But how do we know what an effect actually does? If you look at an effect entry in the database, it doesn't tell you much about the modifying information [^modifierInfo]. To define what an effect does, CCP uses expressions. Each effect contains two references to expressions: `preExpression` and `postExpression`. The `preExpression` is used when an effect is applied (ie: a module is activated), whereas the `postExpression` is its mirror and used when the effect is removed. Expressions are stored in the `dgmExpressions` table and have a tree data structure, in which each expression can be made out of other expressions. Traversing this tree and extracting the information needed to produce an actionable effect is the goal of this document.
-
-[^modifierInfo]: This is not completely the case. With the release of Tactical Destroyers, CCP has begun to implement a new system in which modifier information is stored in the `modifierInfo` column of the effect row. This makes it much easier to figure out what an effect does. However, at the time of this writing, this is only used for a very limited selection of effects, and the vast majority of effects still use the legacy Expression method.
+But how do we know what an effect actually does? If you look at an effect entry in the database, it doesn't tell you much about the modifying information <sup>1</sup>. To define what an effect does, CCP uses expressions. Each effect contains two references to expressions: `preExpression` and `postExpression`. The `preExpression` is used when an effect is applied (ie: a module is activated), whereas the `postExpression` is its mirror and used when the effect is removed. Expressions are stored in the `dgmExpressions` table and have a tree data structure, in which each expression can be made out of other expressions. Traversing this tree and extracting the information needed to produce an actionable effect is the goal of this document.
 
 ## The Result: Modifier Information
 The expression tree is simply a means to an end, to extract the data necessary to make a modifier. It helps to know what data you are looking for before actually looking for it, and this section should help with that before we dive into extracting the data from the expression tree. 
@@ -29,11 +27,9 @@ Modifiers gives us the information necessary to apply an effect correctly. To ap
 
 For example, we have a Stasis Web II and are applying it to our target. The web module itself has an attribute that determines the penalty it deals, and this attribute is `20:speedFactor` with a value of `-60.0`. This is our source attribute (the source attribute is always attached to the item that is calling the effect in question, in this case the Web II).  The target attribute is `37:maxVelocity` with the target being `CurrentTarget` (which is CCP's definition of the currently locked and selected target). The modifier is `PostPercent`, which basically tells us apply our source attribute as a percentage to the target attribute.
 
-We have an enemy Retribution currently locked and selected and it has with a max velocity of 348m/s. We convert our source attribute value, `-60.0`, to a percentage modifier (defined with `PostPercent = val / 100 + 1`)[^arithmetic] and we get `0.4`. This is then multiplied with the target attribute to get the final value of `348 * 0.4 = 139.2m/s`. And that's how effects work.
+We have an enemy Retribution currently locked and selected and it has with a max velocity of 348m/s. We convert our source attribute value, `-60.0`, to a percentage modifier (defined with `PostPercent = val / 100 + 1`)<sup>2</sup> and we get `0.4`. This is then multiplied with the target attribute to get the final value of `348 * 0.4 = 139.2m/s`. And that's how effects work.
 
-[^arithmetic]: Arithmetic for the various operations can be found [here]( https://github.com/DarkFenX/Eos/blob/8d8af6/fit/attribute_calculator/map.py)
-
-We will be revisiting the Stasis Webifier II in our Examples section.
+We will be revisiting the Stasis Webifier II in our traversal examples section.
 
 ## `dgmExpressions` Entries Explained
 Here is a typical entry in dgmExpressions.
@@ -105,3 +101,10 @@ This was a simple example. There are more complicated effects than this; ones th
 1. [EOS - EVE constants](https://github.com/DarkFenX/Eos/blob/8d8af6/const/eve.py#L214) Has a lot of information on `operandID`s as well as effect categories
 2. [EOS - EOS constants](https://github.com/DarkFenX/Eos/blob/8d8af6/const/eos.py) EOS-specific constants, however they provide a little more context for things like domains (the target of the effect).
 1. [EOS - Cache Generator logic](https://github.com/DarkFenX/Eos/blob/8d8af6/data/cache_generator/modifier_builder/expression_tree/etree2actions.py#L107) This is a great resource for figuring out how this information may be applied programatically. It's complex, but fairly easy to follow.
+
+
+#### Footnotes
+
+<sup>1</sup> This is not completely the case. With the release of Tactical Destroyers, CCP has begun to implement a new system in which modifier information is stored in the `modifierInfo` column of the effect row. This makes it much easier to figure out what an effect does. However, at the time of this writing, this is only used for a very limited selection of effects, and the vast majority of effects still use the legacy Expression method.
+
+<sup>2</sup> Arithmetic for the various operations can be found [here]( https://github.com/DarkFenX/Eos/blob/8d8af6/fit/attribute_calculator/map.py)
