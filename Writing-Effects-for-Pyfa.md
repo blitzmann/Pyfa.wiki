@@ -40,4 +40,6 @@ The next item to discuss is the modification itself. There are two main ways to 
 Direct item modification is what we perform with the web effect. We are directly modifying the target ships (`fit.ship`) `maxVelocity` attribute with the Web's `speedFactor` attribute. And the modification that we are making is `boostItemAttr` (which basically turns the `speedFactor` attribute into a percentage that is applied to the targets `maxVelocity`). This effect is also stacking penalized, hence the addition of that argument.
 
 And that's it for that effect. It would behoove you to take a look at various effects and see the variety, and get a feel for how it works with other modules.
+
+runtime example: https://github.com/DarkFenX/Pyfa/commit/95bf1039c0b5a33303be903c862b5c1422341ef5
         
